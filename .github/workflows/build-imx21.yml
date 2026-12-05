@@ -1,0 +1,48 @@
+name: Build i.MX21 zImage
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabi bc build-essential
+
+      - name: Download Kernel & Apply Changes
+        run: |
+          wget -q https://kernel.org
+          tar -xf linux-2.6.32.71.tar.xz
+          cd linux-2.6.32.71
+          # 若您有上傳改好的 mx21ads.c 到儲存庫根目錄，自動覆蓋進去
+          if [ -f ../mx21ads.c ]; then cp ../mx21ads.c arch/arm/mach-mx2/mx21ads.c; fi
+          # 自動寫入機器代號 522 (騙過 WinCE EBOOT)
+          sed -i 's/ENTRY(stext)/ENTRY(stext)\n\tmov\tr0, #0\n\tldr\tr1, =522/' arch/arm/kernel/head.S
+
+      - name: Configure & Build zImage
+        run: |
+          cd linux-2.6.32.71
+          export ARCH=arm
+          export CROSS_COMPILE=arm-linux-gnueabi-
+          make imx_v4_v5_defconfig
+          ./scripts/config --enable CONFIG_MACH_MX21ADS
+          ./scripts/config --enable CONFIG_MMC
+          ./scripts/config --enable CONFIG_MMC_MXC
+          ./scripts/config --enable CONFIG_FB_IMX
+          ./scripts/config --enable CONFIG_LOGO
+          ./scripts/config --enable CONFIG_LOGO_LINUX_CLUT224
+          ./scripts/config --enable CONFIG_EXT2_FS
+          ./scripts/config --enable CONFIG_EXT3_FS
+          ./scripts/config --enable CONFIG_CMDLINE_FORCE
+          ./scripts/config --set-str CONFIG_CMDLINE "console=ttymxc0,115200 mem=64M root=/dev/mmcblk0p2 rootwait rw"
+          make olddefconfig
+          make zImage -j$(nproc)
+
+      - name: Upload zImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: imx21-zImage
+          path: linux-2.6.32.71/arch/arm/boot/zImage
