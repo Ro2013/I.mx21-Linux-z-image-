@@ -22,6 +22,8 @@ jobs:
           if [ -f ../mx21ads.c ]; then cp ../mx21ads.c arch/arm/mach-mx2/mx21ads.c; fi
           sed -i 's/ENTRY(stext)/ENTRY(stext)\n\tmov\tr0, #0\n\tldr\tr1, =522/' arch/arm/kernel/head.S
           sed -i 's/defined(@val)/@val/g' kernel/timeconst.pl
+          # 補上 GCC 11 標頭檔相容性
+          cp include/linux/compiler-gcc4.h include/linux/compiler-gcc11.h
 
       - name: Configure & Build zImage
         run: |
