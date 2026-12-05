@@ -28,7 +28,7 @@ jobs:
           cd linux-2.6.32.29
           export ARCH=arm
           export CROSS_COMPILE=arm-linux-gnueabi-
-          make imx_v4_v5_defconfig
+          make mx21_defconfig
           cat << 'EOF' >> .config
           CONFIG_MACH_MX21ADS=y
           CONFIG_MMC=y
