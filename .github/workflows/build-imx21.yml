@@ -14,7 +14,9 @@ jobs:
 
       - name: Download 2.6.32.29.tar.gz & Apply Changes
         run: |
-          curl -fSL "https://kernel.org" -o linux-2.6.32.29.tar.gz
+          HOST="https://kernel.org"
+          PATH_URL="/pub/linux/kernel/v2.6/longterm/v2.6.32/linux-2.6.32.29.tar.gz"
+          curl -fSL "${HOST}${PATH_URL}" -o linux-2.6.32.29.tar.gz
           tar -xzf linux-2.6.32.29.tar.gz
           cd linux-2.6.32.29
           if [ -f ../mx21ads.c ]; then cp ../mx21ads.c arch/arm/mach-mx2/mx21ads.c; fi
