@@ -1,4 +1,4 @@
-name: Build i.MX21 zImage (2.6.32.29)
+name: Build i.MX21 zImage (GCC 4.6.3)
 on: [workflow_dispatch]
 
 jobs:
@@ -7,29 +7,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install ARM Toolchain
+      - name: Install Host Tools & 2012 GCC 4.6.3 Toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-linux-gnueabi bc build-essential curl
+          sudo apt-get install -y bc build-essential curl xz-utils
+          HOST="https://www.kernel.org"
+          GCC_URL="/pub/tools/crosstool/files/bin/x86_64/4.6.3/x86_64-gcc-4.6.3-nolibc_arm-unknown-linux-gnueabi.tar.xz"
+          curl -fSL "${HOST}${GCC_URL}" -o gcc4.tar.xz
+          mkdir -p gcc4
+          tar -xf gcc4.tar.xz -C gcc4
 
-      - name: Download 2.6.32.29.tar.gz & Apply Changes
+      - name: Download 2.6.32.29 & Apply Changes
         run: |
-          HOST="https://kernel.org"
-          PATH_URL="/pub/linux/kernel/v2.6/longterm/v2.6.32/linux-2.6.32.29.tar.gz"
-          curl -fSL "${HOST}${PATH_URL}" -o linux-2.6.32.29.tar.gz
+          HOST="https://www.kernel.org"
+          KERN_URL="/pub/linux/kernel/v2.6/longterm/v2.6.32/linux-2.6.32.29.tar.gz"
+          curl -fSL "${HOST}${KERN_URL}" -o linux-2.6.32.29.tar.gz
           tar -xzf linux-2.6.32.29.tar.gz
           cd linux-2.6.32.29
+          # 覆蓋您上傳到根目錄的 mx21ads.c
           if [ -f ../mx21ads.c ]; then cp ../mx21ads.c arch/arm/mach-mx2/mx21ads.c; fi
+          # 自動寫入機器代號 522 (騙過 WinCE EBOOT)
           sed -i 's/ENTRY(stext)/ENTRY(stext)\n\tmov\tr0, #0\n\tldr\tr1, =522/' arch/arm/kernel/head.S
+          # 修正新版 Perl 相容性
           sed -i 's/defined(@val)/@val/g' kernel/timeconst.pl
-          # 補上 GCC 11 標頭檔相容性
-          cp include/linux/compiler-gcc4.h include/linux/compiler-gcc11.h
 
       - name: Configure & Build zImage
         run: |
-          cd linux-2.6.32.29
           export ARCH=arm
-          export CROSS_COMPILE=arm-linux-gnueabi-
+          export CROSS_COMPILE=$(find $PWD/gcc4 -name "arm-unknown-linux-gnueabi-gcc" | sed 's/gcc$//')
+          cd linux-2.6.32.29
           make mx21_defconfig
           cat << 'EOF' >> .config
           CONFIG_MACH_MX21ADS=y
@@ -44,7 +50,7 @@ jobs:
           CONFIG_CMDLINE="console=ttymxc0,115200 mem=64M root=/dev/mmcblk0p2 rootwait rw"
           EOF
           yes "" | make oldconfig
-          make zImage -j$(nproc) KCFLAGS="-Wno-error -std=gnu89"
+          make zImage -j$(nproc)
 
       - name: Upload zImage
         uses: actions/upload-artifact@v4
