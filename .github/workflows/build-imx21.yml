@@ -14,14 +14,11 @@ jobs:
 
       - name: Download 2.6.32.29.tar.gz & Apply Changes
         run: |
-          curl -fSL -O https://kernel.org
+          curl -fSL "https://kernel.org" -o linux-2.6.32.29.tar.gz
           tar -xzf linux-2.6.32.29.tar.gz
           cd linux-2.6.32.29
-          # 覆蓋您上傳到根目錄的 mx21ads.c
           if [ -f ../mx21ads.c ]; then cp ../mx21ads.c arch/arm/mach-mx2/mx21ads.c; fi
-          # 自動寫入機器代號 522 (騙過 WinCE EBOOT)
           sed -i 's/ENTRY(stext)/ENTRY(stext)\n\tmov\tr0, #0\n\tldr\tr1, =522/' arch/arm/kernel/head.S
-          # 修正新版 Perl 相容性
           sed -i 's/defined(@val)/@val/g' kernel/timeconst.pl
 
       - name: Configure & Build zImage
